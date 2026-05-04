@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>电子设备借用登记系统</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="header-content">
+                <div class="header-title">
+                    <h1>📱 电子设备借用登记系统</h1>
+                    <p class="subtitle">扫码借还，方便管理</p>
+                </div>
+                <div class="header-notifications">
+                    <button class="notification-btn" id="notification-btn">
+                        🔔 <span class="notification-badge" id="notification-badge" style="display:none;">0</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <nav class="nav-tabs">
+            <button class="nav-tab active" data-tab="devices">设备列表</button>
+            <button class="nav-tab" data-tab="search">扫码/搜索</button>
+            <button class="nav-tab" data-tab="add">添加设备</button>
+            <button class="nav-tab" data-tab="reservations">预约管理</button>
+            <button class="nav-tab" data-tab="overdue">逾期列表</button>
+            <button class="nav-tab" data-tab="users">用户统计</button>
+            <button class="nav-tab" data-tab="maintenance">保养提醒</button>
+        </nav>
+
+        <main>
+            <section id="devices-section" class="section active">
+                <div class="section-header">
+                    <h2>设备列表</h2>
+                    <div class="stats">
+                        <span class="stat available">在库: <span id="available-count">0</span></span>
+                        <span class="stat borrowed">借出: <span id="borrowed-count">0</span></span>
+                        <span class="stat overdue">逾期: <span id="overdue-count">0</span></span>
+                    </div>
+                </div>
+                <div class="search-box">
+                    <input type="text" id="device-search" placeholder="搜索设备编号或名称...">
+                </div>
+                <div id="devices-list" class="devices-list"></div>
+            </section>
+
+            <section id="search-section" class="section">
+                <div class="section-header">
+                    <h2>扫码/搜索设备</h2>
+                </div>
+                <div class="search-by-id">
+                    <input type="text" id="search-by-id-input" placeholder="输入设备编号，如：DEVICE-001">
+                    <button class="btn btn-primary" id="search-by-id-btn">搜索设备</button>
+                </div>
+                <div class="qr-info">
+                    <p>💡 提示：每个设备贴有专属二维码，扫描后将自动跳转到设备详情页进行借还操作。</p>
+                    <p>或直接在上方输入设备编号进行搜索。</p>
+                </div>
+            </section>
+
+            <section id="add-section" class="section">
+                <div class="section-header">
+                    <h2>添加新设备</h2>
+                </div>
+                <form id="add-device-form" class="form">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="add-device-id">设备编号 <span class="required">*</span></label>
+                            <input type="text" id="add-device-id" placeholder="如：DEVICE-001" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="add-device-name">设备名称 <span class="required">*</span></label>
+                            <input type="text" id="add-device-name" placeholder="如：数字万用表" required>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="add-device-model">型号</label>
+                            <input type="text" id="add-device-model" placeholder="如：FLUKE-15B">
+                        </div>
+                        <div class="form-group">
+                            <label for="add-default-days">默认借出天数</label>
+                            <select id="add-default-days">
+                                <option value="1">1 天</option>
+                                <option value="2">2 天</option>
+                                <option value="3" selected>3 天</option>
+                                <option value="7">7 天</option>
+                                <option value="14">14 天</option>
+                                <option value="30">30 天</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="add-maintenance-cycle">保养周期（天）</label>
+                            <select id="add-maintenance-cycle">
+                                <option value="0">不需要保养</option>
+                                <option value="30">30 天</option>
+                                <option value="90">90 天</option>
+                                <option value="180">180 天</option>
+                                <option value="365">365 天</option>
+                            </select>
+                            <p class="form-hint">设置后系统将自动提醒管理员进行保养</p>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="add-device-desc">描述</label>
+                        <textarea id="add-device-desc" rows="3" placeholder="设备描述，存放位置等..."></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block">添加设备</button>
+                </form>
+            </section>
+
+            <section id="reservations-section" class="section">
+                <div class="section-header">
+                    <h2>预约管理</h2>
+                </div>
+                <div id="reservations-list" class="cards-container"></div>
+            </section>
+
+            <section id="overdue-section" class="section">
+                <div class="section-header">
+                    <h2>逾期列表</h2>
+                </div>
+                <div id="overdue-list" class="cards-container"></div>
+            </section>
+
+            <section id="users-section" class="section">
+                <div class="section-header">
+                    <h2>用户统计</h2>
+                    <div class="filter-options">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="high-risk-only">
+                            <span>仅显示高风险用户</span>
+                        </label>
+                    </div>
+                </div>
+                <div id="users-list" class="cards-container"></div>
+            </section>
+
+            <section id="maintenance-section" class="section">
+                <div class="section-header">
+                    <h2>保养提醒</h2>
+                </div>
+                <div id="maintenance-list" class="cards-container"></div>
+            </section>
+
+            <div id="device-detail-modal" class="modal hidden">
+                <div class="modal-content modal-large">
+                    <div class="modal-header">
+                        <h3 id="modal-device-name">设备详情</h3>
+                        <button class="modal-close">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="modal-tabs">
+                            <button class="modal-tab active" data-modal-tab="info">基本信息</button>
+                            <button class="modal-tab" data-modal-tab="reservations">预约记录</button>
+                            <button class="modal-tab" data-modal-tab="history">借用历史</button>
+                        </div>
+
+                        <div id="modal-tab-info" class="modal-tab-content active">
+                            <div class="device-info">
+                                <div class="info-row">
+                                    <span class="info-label">设备编号：</span>
+                                    <span class="info-value" id="modal-device-id"></span>
+                                </div>
+                                <div class="info-row">
+                                    <span class="info-label">设备型号：</span>
+                                    <span class="info-value" id="modal-device-model"></span>
+                                </div>
+                                <div class="info-row">
+                                    <span class="info-label">设备状态：</span>
+                                    <span class="info-value" id="modal-device-status"></span>
+                                </div>
+                                <div class="info-row" id="modal-borrower-row" style="display:none;">
+                                    <span class="info-label">当前借用人：</span>
+                                    <span class="info-value" id="modal-borrower"></span>
+                                </div>
+                                <div class="info-row" id="modal-risk-row" style="display:none;">
+                                    <span class="info-label">用户风险等级：</span>
+                                    <span class="info-value" id="modal-risk-level"></span>
+                                </div>
+                                <div class="info-row">
+                                    <span class="info-label">默认借出期限：</span>
+                                    <span class="info-value" id="modal-default-days"></span>
+                                </div>
+                                <div class="info-row" id="modal-maintenance-row" style="display:none;">
+                                    <span class="info-label">保养周期：</span>
+                                    <span class="info-value" id="modal-maintenance-cycle"></span>
+                                </div>
+                                <div class="info-row" id="modal-next-maintenance-row" style="display:none;">
+                                    <span class="info-label">下次保养日期：</span>
+                                    <span class="info-value" id="modal-next-maintenance"></span>
+                                </div>
+                                <div class="info-row">
+                                    <span class="info-label">设备描述：</span>
+                                    <span class="info-value" id="modal-device-desc"></span>
+                                </div>
+                            </div>
+
+                            <div class="qr-section">
+                                <h4>设备二维码</h4>
+                                <div class="qr-container">
+                                    <canvas id="qr-canvas"></canvas>
+                                </div>
+                                <button class="btn btn-secondary" id="download-qr-btn">下载二维码</button>
+                            </div>
+
+                            <div class="action-section">
+                                <h4>借还操作</h4>
+                                <div id="borrow-form" style="display:none;">
+                                    <div class="form-row">
+                                        <div class="form-group" style="flex: 1;">
+                                            <label for="borrower-name">借用人 <span class="required">*</span></label>
+                                            <input type="text" id="borrower-name" placeholder="输入借用人姓名">
+                                        </div>
+                                    </div>
+                                    <div class="expected-return-info" id="expected-return-info" style="display:none;">
+                                        <span class="expected-return-label">预计归还时间：</span>
+                                        <span class="expected-return-value" id="expected-return-time"></span>
+                                    </div>
+                                    <button class="btn btn-primary" id="borrow-btn">借出设备</button>
+                                </div>
+                                <div id="return-form" style="display:none;">
+                                    <div class="expected-return-info" id="current-expected-return-info" style="display:none;">
+                                        <span class="expected-return-label">预计归还时间：</span>
+                                        <span class="expected-return-value" id="current-expected-return-time"></span>
+                                    </div>
+                                    <button class="btn btn-success" id="return-btn">归还设备</button>
+                                </div>
+                            </div>
+
+                            <div class="action-section">
+                                <h4>预约此设备</h4>
+                                <form id="reservation-form" class="form">
+                                    <div class="form-row">
+                                        <div class="form-group">
+                                            <label for="reservation-name">预约人 <span class="required">*</span></label>
+                                            <input type="text" id="reservation-name" placeholder="输入预约人姓名">
+                                        </div>
+                                    </div>
+                                    <div class="form-row">
+                                        <div class="form-group">
+                                            <label for="reservation-start">开始时间 <span class="required">*</span></label>
+                                            <input type="datetime-local" id="reservation-start">
+                                        </div>
+                                        <div class="form-group">
+                                            <label for="reservation-end">结束时间 <span class="required">*</span></label>
+                                            <input type="datetime-local" id="reservation-end">
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn btn-primary" id="create-reservation-btn">创建预约</button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <div id="modal-tab-reservations" class="modal-tab-content">
+                            <div id="modal-reservations-list" class="simple-list"></div>
+                        </div>
+
+                        <div id="modal-tab-history" class="modal-tab-content">
+                            <div id="modal-logs-list" class="simple-list"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="notification-panel" class="notification-panel hidden">
+                <div class="notification-panel-header">
+                    <h4>通知中心</h4>
+                    <button class="btn btn-secondary btn-small" id="mark-all-read-btn">全部已读</button>
+                </div>
+                <div id="notification-list" class="notification-list"></div>
+            </div>
+        </main>
+
+        <div id="toast" class="toast hidden"></div>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
